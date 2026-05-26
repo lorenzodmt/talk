@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TALK — Tradutor Simultâneo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0d0f11;
+      --surface:   #141618;
+      --border:    #222528;
+      --border-hi: #2e3236;
+      --text:      #e8eaec;
+      --muted:     #5a6068;
+      --accent:    #4fffb0;
+      --accent-dim:#1a5c40;
+      --danger:    #ff5f5f;
+      --radius:    12px;
+      --font-mono: 'DM Mono', monospace;
+      --font-sans: 'DM Sans', sans-serif;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 48px 24px 80px;
+      min-height: 100vh;
+    }
+
+    /* ── Cabeçalho ── */
+    header {
+      text-align: center;
+      margin-bottom: 48px;
+    }
+    header h1 {
+      font-family: var(--font-mono);
+      font-weight: 500;
+      font-size: 32px;
+      letter-spacing: 0.3em;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    header p {
+      color: var(--muted);
+      font-size: 12px;
+      font-family: var(--font-mono);
+      letter-spacing: 0.12em;
+    }
+
+    /* ── Card principal ── */
+    .card {
+      width: 100%;
+      max-width: 620px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    /* ── Seletor de idioma ── */
+    .lang-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .lang-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .lang-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      border: 1px solid var(--border-hi);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s;
+      letter-spacing: 0.05em;
+    }
+    .pill:hover { border-color: var(--accent-dim); color: var(--text); }
+    .pill.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* ── Visualizador de onda ── */
+    .wave-area {
+      padding: 24px 24px 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    canvas#waveform {
+      width: 100%;
+      height: 72px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: block;
+    }
+
+    /* ── Status ── */
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 22px;
+    }
+    .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+      transition: background 0.2s;
+    }
+    .dot.listening  { background: var(--accent); animation: pulse 1s ease-in-out infinite; }
+    .dot.processing { background: #fbbf24; animation: pulse 0.6s ease-in-out infinite; }
+    .dot.speaking   { background: #60a5fa; animation: pulse 1.2s ease-in-out infinite; }
+    .dot.error      { background: var(--danger); }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: 0.5; transform: scale(0.8); }
+    }
+    .status-text {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+    }
+
+    /* ── Textos ── */
+    .texts {
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-height: 100px;
+    }
+    .text-block label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 6px;
+    }
+    .text-block p {
+      font-size: 15px;
+      color: var(--text);
+      min-height: 22px;
+      line-height: 1.5;
+    }
+    .text-block p.empty       { color: var(--muted); font-style: italic; }
+    .text-block p.translation { color: var(--accent); }
+    .divider { border: none; border-top: 1px solid var(--border); margin: 0 24px; }
+
+    /* ── Métricas ── */
+    .metrics {
+      display: flex;
+      gap: 0;
+      padding: 0 24px 16px;
+    }
+    .metric { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+    .metric span:first-child {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .metric span:last-child {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    /* ── Botão gravar ── */
+    .controls {
+      padding: 24px;
+      display: flex;
+      justify-content: center;
+    }
+    .btn-record {
+      position: relative;
+      width: 72px; height: 72px;
+      border-radius: 50%;
+      border: 2px solid var(--border-hi);
+      background: var(--bg);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.2s, transform 0.1s, box-shadow 0.2s;
+      outline: none;
+    }
+    .btn-record:hover { border-color: var(--accent-dim); transform: scale(1.04); }
+    .btn-record.recording {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(79,255,176,0.1);
+    }
+    .btn-record:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+    .icon-mic, .icon-stop { position: absolute; transition: opacity 0.2s; }
+    .icon-stop { opacity: 0; }
+    .btn-record.recording .icon-mic  { opacity: 0; }
+    .btn-record.recording .icon-stop { opacity: 1; }
+
+    /* ── Rodapé ── */
+    .card-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .footer-info {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .btn-replay {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      background: transparent;
+      border: 1px solid var(--border-hi);
+      border-radius: 6px;
+      padding: 5px 10px;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: none;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-replay:hover { border-color: var(--accent-dim); color: var(--accent); }
+    .btn-replay.visible { display: inline-flex; }
+
+    /* ── Modal de chave API ── */
+    .modal-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.7);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 100;
+      padding: 24px;
+    }
+    .modal-backdrop.hidden { display: none; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border-hi);
+      border-radius: var(--radius);
+      padding: 32px;
+      width: 100%;
+      max-width: 440px;
+    }
+    .modal h2 {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      letter-spacing: 0.15em;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    .modal p {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 20px;
+      line-height: 1.6;
+    }
+    .modal input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border-hi);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--text);
+      outline: none;
+      margin-bottom: 12px;
+      transition: border-color 0.15s;
+    }
+    .modal input:focus { border-color: var(--accent-dim); }
+    .modal input::placeholder { color: var(--muted); }
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+    .btn-primary {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      padding: 8px 18px;
+      background: var(--accent-dim);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-primary:hover { background: #245c43; }
+    .modal-note {
+      margin-top: 16px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+    .modal-note a { color: var(--accent); text-decoration: none; }
+
+    /* ── Aviso compat ── */
+    .compat-warning {
+      max-width: 620px;
+      width: 100%;
+      margin-top: 16px;
+      padding: 12px 16px;
+      background: rgba(255,95,95,0.06);
+      border: 1px solid rgba(255,95,95,0.2);
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #ff8a8a;
+      display: none;
+    }
+
+    /* ── Hint ── */
+    .hint {
+      margin-top: 24px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.8;
+      letter-spacing: 0.03em;
+    }
+    .hint button {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      text-decoration: underline;
+      padding: 0;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Modal de chave API -->
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="modal">
+      <h2>CONFIGURAR TALK</h2>
+      <p>Cole sua chave da API Anthropic para ativar a tradução. Ela fica salva apenas no seu navegador.</p>
+      <input type="password" id="keyInput" placeholder="sk-ant-..." autocomplete="off" />
+      <div class="modal-actions">
+        <button class="btn-primary" id="btnSaveKey">salvar e continuar</button>
+      </div>
+      <p class="modal-note">
+        Obtenha sua chave em <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a><br/>
+        A chave nunca é enviada a servidores externos — vai direto para a API Anthropic.
+      </p>
+    </div>
+  </div>
+
+  <header>
+    <h1>TALK</h1>
+    <p>tradutor simultâneo com ia</p>
+  </header>
+
+  <div class="card">
+
+    <!-- Seletor de idioma -->
+    <div class="lang-bar">
+      <span class="lang-label">para →</span>
+      <div class="lang-pills">
+        <button class="pill active" data-lang="en-US">EN</button>
+        <button class="pill" data-lang="es-ES">ES</button>
+        <button class="pill" data-lang="fr-FR">FR</button>
+        <button class="pill" data-lang="de-DE">DE</button>
+        <button class="pill" data-lang="it-IT">IT</button>
+        <button class="pill" data-lang="ja-JP">JA</button>
+      </div>
+    </div>
+
+    <!-- Visualizador de onda -->
+    <div class="wave-area">
+      <canvas id="waveform"></canvas>
+      <div class="status-row">
+        <div class="dot" id="dot"></div>
+        <span class="status-text" id="status">aguardando</span>
+      </div>
+    </div>
+
+    <!-- Textos -->
+    <div class="texts">
+      <div class="text-block">
+        <label>original</label>
+        <p id="transcript" class="empty">sua fala aparecerá aqui…</p>
+      </div>
+      <hr class="divider" />
+      <div class="text-block">
+        <label>tradução</label>
+        <p id="translation" class="empty">tradução aparecerá aqui…</p>
+      </div>
+    </div>
+
+    <!-- Métricas -->
+    <div class="metrics" id="metrics" style="display:none;">
+      <div class="metric">
+        <span>tom</span>
+        <span id="metric-pitch">—</span>
+      </div>
+      <div class="metric">
+        <span>velocidade</span>
+        <span id="metric-rate">—</span>
+      </div>
+      <div class="metric">
+        <span>idioma</span>
+        <span id="metric-lang">—</span>
+      </div>
+    </div>
+
+    <!-- Botão gravar -->
+    <div class="controls">
+      <button class="btn-record" id="btnRecord" aria-label="Gravar">
+        <span class="icon-mic">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none"
+            stroke="#e8eaec" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2" width="6" height="12" rx="3"/>
+            <path d="M5 10a7 7 0 0 0 14 0"/>
+            <line x1="12" y1="17" x2="12" y2="21"/>
+            <line x1="9" y1="21" x2="15" y2="21"/>
+          </svg>
+        </span>
+        <span class="icon-stop">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+            stroke="#4fffb0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="5" y="5" width="14" height="14" rx="2"/>
+          </svg>
+        </span>
+      </button>
+    </div>
+
+    <!-- Rodapé -->
+    <div class="card-footer">
+      <span class="footer-info" id="footerInfo">pressione o botão e fale</span>
+      <button class="btn-replay" id="btnReplay">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="5 3 19 12 5 21 5 3"/>
+        </svg>
+        ouvir novamente
+      </button>
+    </div>
+
+  </div>
+
+  <div class="compat-warning" id="compatWarning"></div>
+
+  <p class="hint">
+    clique para gravar · clique novamente para parar<br/>
+    <button onclick="resetKey()">trocar chave API</button>
+  </p>
+
+<script>
+const LANGS = {
+  'en-US': 'inglês',
+  'es-ES': 'espanhol',
+  'fr-FR': 'francês',
+  'de-DE': 'alemão',
+  'it-IT': 'italiano',
+  'ja-JP': 'japonês',
+};
+
+// ─── Estado ───────────────────────────────────────────────────────────────────
+let apiKey        = '';
+let targetLang    = 'en-US';
+let isRecording   = false;
+let recognition   = null;
+let audioCtx      = null;
+let analyser      = null;
+let sourceNode    = null;
+let animFrameId   = null;
+let mediaStream   = null;
+let measuredPitch = 1.0;
+let measuredRate  = 1.0;
+let lastUtterance = '';
+let recordStart   = 0;
+let wordCount     = 0;
+let translateTimer= null;
+
+// ─── Elementos ────────────────────────────────────────────────────────────────
+const canvas        = document.getElementById('waveform');
+const ctx2d         = canvas.getContext('2d');
+const dot           = document.getElementById('dot');
+const statusEl      = document.getElementById('status');
+const transcriptEl  = document.getElementById('transcript');
+const translationEl = document.getElementById('translation');
+const btnRecord     = document.getElementById('btnRecord');
+const btnReplay     = document.getElementById('btnReplay');
+const footerInfo    = document.getElementById('footerInfo');
+const metricsEl     = document.getElementById('metrics');
+const metricPitch   = document.getElementById('metric-pitch');
+const metricRate    = document.getElementById('metric-rate');
+const metricLang    = document.getElementById('metric-lang');
+const compatWarn    = document.getElementById('compatWarning');
+const modalBackdrop = document.getElementById('modalBackdrop');
+const keyInput      = document.getElementById('keyInput');
+const btnSaveKey    = document.getElementById('btnSaveKey');
+
+// ─── Inicialização ────────────────────────────────────────────────────────────
+function init() {
+  // Compatibilidade
+  const issues = [];
+  if (!window.SpeechRecognition && !window.webkitSpeechRecognition)
+    issues.push('SpeechRecognition (use Chrome ou Edge)');
+  if (!window.speechSynthesis) issues.push('SpeechSynthesis');
+  if (!window.AudioContext && !window.webkitAudioContext) issues.push('Web Audio API');
+
+  if (issues.length) {
+    compatWarn.style.display = 'block';
+    compatWarn.textContent = '⚠️ Seu navegador não suporta: ' + issues.join(', ');
+    btnRecord.disabled = true;
+  }
+
+  // Chave API
+  apiKey = localStorage.getItem('talk_api_key') || '';
+  if (!apiKey) showModal();
+
+  // Eventos
+  btnSaveKey.addEventListener('click', saveKey);
+  keyInput.addEventListener('keydown', e => { if (e.key === 'Enter') saveKey(); });
+
+  document.querySelectorAll('.pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      targetLang = btn.dataset.lang;
+    });
+  });
+
+  btnRecord.addEventListener('click', toggleRecording);
+  btnReplay.addEventListener('click', () => lastUtterance && speak(lastUtterance));
+
+  // Canvas
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+  drawIdle();
+
+  // Vozes
+  if (window.speechSynthesis) {
+    speechSynthesis.getVoices();
+    speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
+  }
+}
+
+function showModal() {
+  modalBackdrop.classList.remove('hidden');
+  setTimeout(() => keyInput.focus(), 100);
+}
+
+function saveKey() {
+  const val = keyInput.value.trim();
+  if (!val.startsWith('sk-')) {
+    keyInput.style.borderColor = 'var(--danger)';
+    setTimeout(() => keyInput.style.borderColor = '', 1000);
+    return;
+  }
+  apiKey = val;
+  localStorage.setItem('talk_api_key', val);
+  modalBackdrop.classList.add('hidden');
+  keyInput.value = '';
+}
+
+function resetKey() {
+  localStorage.removeItem('talk_api_key');
+  apiKey = '';
+  showModal();
+}
+
+// ─── Canvas / Onda ────────────────────────────────────────────────────────────
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  canvas.width  = rect.width  * devicePixelRatio;
+  canvas.height = rect.height * devicePixelRatio;
+  ctx2d.scale(devicePixelRatio, devicePixelRatio);
+}
+
+function drawIdle() {
+  const W = canvas.getBoundingClientRect().width;
+  const H = canvas.getBoundingClientRect().height;
+  ctx2d.clearRect(0, 0, W, H);
+  ctx2d.strokeStyle = '#1e2124';
+  ctx2d.lineWidth = 1;
+  ctx2d.beginPath();
+  ctx2d.moveTo(0, H / 2);
+  ctx2d.lineTo(W, H / 2);
+  ctx2d.stroke();
+}
+
+function drawWave() {
+  if (!analyser) return;
+  const W = canvas.getBoundingClientRect().width;
+  const H = canvas.getBoundingClientRect().height;
+  const buf = new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteTimeDomainData(buf);
+
+  ctx2d.clearRect(0, 0, W, H);
+  ctx2d.strokeStyle = '#4fffb0';
+  ctx2d.lineWidth   = 1.5;
+  ctx2d.shadowColor = '#4fffb0';
+  ctx2d.shadowBlur  = 5;
+  ctx2d.beginPath();
+
+  const step = W / buf.length;
+  for (let i = 0; i < buf.length; i++) {
+    const y = (buf[i] / 128 - 1) * (H / 2) + H / 2;
+    i === 0 ? ctx2d.moveTo(0, y) : ctx2d.lineTo(i * step, y);
+  }
+  ctx2d.stroke();
+  ctx2d.shadowBlur = 0;
+  detectPitch(buf);
+  animFrameId = requestAnimationFrame(drawWave);
+}
+
+function detectPitch(buf) {
+  let crossings = 0;
+  for (let i = 1; i < buf.length; i++) {
+    if ((buf[i - 1] < 128) !== (buf[i] < 128)) crossings++;
+  }
+  const freq = (crossings / 2) * ((audioCtx?.sampleRate || 44100) / buf.length);
+  const clamped = Math.max(80, Math.min(300, freq));
+  measuredPitch = Math.round((0.5 + ((clamped - 80) / 220) * 1.5) * 100) / 100;
+}
+
+// ─── Gravação ─────────────────────────────────────────────────────────────────
+async function toggleRecording() {
+  if (isRecording) stopRecording();
+  else await startRecording();
+}
+
+async function startRecording() {
+  if (!apiKey) { showModal(); return; }
+
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    setStatus('erro: microfone negado', 'error');
+    return;
+  }
+
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 2048;
+  sourceNode = audioCtx.createMediaStreamSource(mediaStream);
+  sourceNode.connect(analyser);
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR();
+  recognition.lang = 'pt-BR';
+  recognition.interimResults = true;
+  recognition.continuous = true;
+
+  recognition.onresult = (e) => {
+    let interim = '', final = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      e.results[i].isFinal ? (final += t) : (interim += t);
+    }
+    const text = (final || interim).trim();
+    if (text) {
+      transcriptEl.textContent = text;
+      transcriptEl.classList.remove('empty');
+      wordCount = text.split(/\s+/).length;
+    }
+    if (final) scheduleTranslation(final.trim());
+  };
+
+  recognition.onerror = (e) => {
+    if (e.error !== 'aborted') setStatus('erro: ' + e.error, 'error');
+  };
+
+  recognition.start();
+  recordStart = Date.now();
+  isRecording = true;
+  btnRecord.classList.add('recording');
+  setStatus('ouvindo…', 'listening');
+  metricsEl.style.display = 'flex';
+  drawWave();
+}
+
+function stopRecording() {
+  isRecording = false;
+  btnRecord.classList.remove('recording');
+
+  if (recognition)  { try { recognition.stop(); } catch {} recognition = null; }
+  if (animFrameId)  { cancelAnimationFrame(animFrameId); animFrameId = null; }
+  if (sourceNode)   { sourceNode.disconnect(); sourceNode = null; }
+  if (audioCtx)     { audioCtx.close(); audioCtx = null; }
+  if (mediaStream)  { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+  analyser = null;
+
+  const elapsed = (Date.now() - recordStart) / 60000;
+  const wpm = elapsed > 0 ? wordCount / elapsed : 130;
+  measuredRate = Math.round(Math.max(0.5, Math.min(2.0, wpm / 130)) * 100) / 100;
+
+  setStatus('aguardando', 'idle');
+  drawIdle();
+}
+
+// ─── Tradução ─────────────────────────────────────────────────────────────────
+function scheduleTranslation(text) {
+  clearTimeout(translateTimer);
+  translateTimer = setTimeout(() => translateAndSpeak(text), 800);
+}
+
+async function translateAndSpeak(text) {
+  if (!text || !apiKey) return;
+
+  setStatus('traduzindo…', 'processing');
+  footerInfo.textContent = 'chamando Claude API…';
+
+  const langName = LANGS[targetLang] || targetLang;
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{
+          role: 'user',
+          content: `Traduza o texto abaixo para ${langName}. Responda APENAS com a tradução, sem explicações, sem aspas.\n\nTexto: ${text}`,
+        }],
+      }),
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.error?.message || `HTTP ${resp.status}`);
+    }
+
+    const data = await resp.json();
+    const translated = data.content?.[0]?.text?.trim() || '';
+
+    if (translated) {
+      translationEl.textContent = translated;
+      translationEl.classList.remove('empty');
+      translationEl.classList.add('translation');
+      lastUtterance = translated;
+
+      metricPitch.textContent = measuredPitch.toFixed(2);
+      metricRate.textContent  = measuredRate.toFixed(2) + 'x';
+      metricLang.textContent  = targetLang.split('-')[0].toUpperCase();
+
+      footerInfo.textContent = `traduzido para ${langName}`;
+      btnReplay.classList.add('visible');
+      speak(translated);
+    }
+  } catch (e) {
+    setStatus('erro na API', 'error');
+    footerInfo.textContent = e.message;
+    console.error('[TALK]', e);
+  }
+}
+
+// ─── Síntese de voz ───────────────────────────────────────────────────────────
+function speak(text) {
+  if (!text || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.lang  = targetLang;
+  utt.pitch = measuredPitch;
+  utt.rate  = measuredRate;
+
+  const voices = speechSynthesis.getVoices();
+  const match  = voices.find(v => v.lang.startsWith(targetLang.split('-')[0]));
+  if (match) utt.voice = match;
+
+  utt.onstart = () => setStatus('reproduzindo…', 'speaking');
+  utt.onend   = () => setStatus('concluído', 'idle');
+  utt.onerror = () => setStatus('erro na síntese', 'error');
+
+  speechSynthesis.speak(utt);
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function setStatus(msg, type) {
+  statusEl.textContent = msg;
+  dot.className = 'dot';
+  if (type && type !== 'idle') dot.classList.add(type);
+}
+
+init();
+</script>
+</body>
+</html>
